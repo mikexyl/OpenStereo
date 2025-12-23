@@ -105,7 +105,7 @@ def try_export(inner_func):
             return f, model
         except Exception as e:
             logger.info(f'{prefix} export failure 😭 {dt.t:.1f}s: {e}')
-            return None, None
+            raise e
 
     return outer_func
 
@@ -125,6 +125,15 @@ def export_torchscript(model, inputs, file, optimize, prefix=colorstr('TorchScri
         ts.save(str(f))
     return f, None
 
+class ModelWrapper(torch.nn.Module):
+    """Wrapper to convert tuple inputs to dict for ONNX export"""
+    def __init__(self, model):
+        super().__init__()
+        self.model = model
+    
+    def forward(self, left, right):
+        return self.model({'left': left, 'right': right})['disp_pred']
+
 @try_export
 def export_onnx(model, inputs, weights, opset, dynamic, simplify, prefix=colorstr('ONNX:')):
     # ONNX export
@@ -143,10 +152,15 @@ def export_onnx(model, inputs, weights, opset, dynamic, simplify, prefix=colorst
 
         dynamic['disp_pred'] = {1: 'height', 2: 'width'}
 
+    # Wrap model to convert tuple inputs to dict
+    wrapped_model = ModelWrapper(model)
+    # wrapped_model = model
     
     torch.onnx.export(
-        model,
-        {'data': inputs},
+        wrapped_model,
+        (inputs['left'], inputs['right']),
+        # {'data': inputs},
+        # inputs,
         f,
         verbose=False,
         opset_version=opset,
@@ -202,9 +216,9 @@ def export_engine(model, inputs, file, half, dynamic, simplify, optimize, worksp
         import tensorrt as trt
         import modelopt
     except Exception:
-        if platform.system() == 'Linux':
-            check_requirements('tensorrt', logger, cmds='-U --index-url https://pypi.ngc.nvidia.com')
-            check_requirements('nvidia-modelopt[all]~=0.11.0', logger, cmds='--extra-index-url https://pypi.nvidia.com')
+        # if platform.system() == 'Linux':
+            # check_requirements('tensorrt', logger, cmds='-U --index-url https://pypi.ngc.nvidia.com')
+            # check_requirements('nvidia-modelopt[all]~=0.11.0', logger, cmds='--extra-index-url https://pypi.nvidia.com')
             # check_requirements('nvidia-modelopt[all]~=0.11.0', logger, cmds='-i https://pypi.tuna.tsinghua.edu.cn/simple')
         import tensorrt as trt
         import modelopt
@@ -329,6 +343,7 @@ def run(
     # Load pretrained model
     if not os.path.isfile(weights):
         raise FileNotFoundError
+    print(cfgs.MODEL)
     output_model = load_model(__net__[model_name](cfgs.MODEL), weights)
 
     # Checks
@@ -354,13 +369,7 @@ def run(
     logger.info(f"starting from {file} ({file_size(file):.1f} MB)")
 
     # dry runs & check
-    try:
-        output = output_model(inputs)
-        if not isinstance(output, (list, tuple, torch.Tensor)):
-            raise TypeError(f"Expected a sequence type, but received {type(output)}")
-        logger.info("Model output is a valid sequence type.")
-    except TypeError as e:
-        logger.warning(f"Error: {e}")
+    output = output_model(inputs)
 
     # Exports
     f = [''] * len(fmts)  # exported filenames

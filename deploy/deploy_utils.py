@@ -154,7 +154,7 @@ def get_format_idx(df, format_name):
 def load_model(model, weights, device=None, inplace=True):
     from torch import nn
 
-    ckpt = torch.load(weights, map_location=device)
+    ckpt = torch.load(weights, map_location=device, weights_only=False)
     state_dict = ckpt['model_state'] if 'model_state' in ckpt else ckpt
     model.load_state_dict(state_dict)
 

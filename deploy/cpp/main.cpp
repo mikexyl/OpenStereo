@@ -88,6 +88,8 @@ int main(int argc, char* argv[]) {
     cv::Mat right_img_rgb;
     cv::cvtColor(left_img_bgr, left_img_rgb, cv::COLOR_BGR2RGB);
     cv::cvtColor(right_img_bgr, right_img_rgb, cv::COLOR_BGR2RGB);
+    // left_img_rgb = left_img_bgr;
+    // right_img_rgb = right_img_bgr;
 
     left_img_rgb.convertTo(left_img_rgb, CV_32FC3);
     right_img_rgb.convertTo(right_img_rgb, CV_32FC3);
@@ -98,17 +100,21 @@ int main(int argc, char* argv[]) {
     };
 
     // Extra transform sequence from cfg file
-    auto operations = parseConfig(cfg_path, VERBOSE);
+    // auto operations = parseConfig(cfg_path, VERBOSE);
     // *** You can also create an operations sequence manually as shown in the code below ***
-    // std::map<std::string, Transform::TransformParams> operations;
-    // operations["RightTopPad"] = {{"SIZE", std::vector<int>{384, 1248}}};
-    // operations["TransposeImage"] = Transform::TransformParams();
-    // operations["NormalizeImage"] = {{"MEAN", std::vector<float>{0.485f, 0.456f, 0.406f}},
-    //                                 {"STD", std::vector<float>{0.229f, 0.224f, 0.225f}}};
+    std::map<std::string, Transform::TransformParams> operations;
+    operations["RightTopPad"] = {{"SIZE", std::vector<int>{384, 1248}}};
+    operations["TransposeImage"] = Transform::TransformParams();
+    operations["NormalizeImage"] = {{"MEAN", std::vector<float>{0.485f, 0.456f, 0.406f}},
+                                    {"STD", std::vector<float>{0.229f, 0.224f, 0.225f}}};
     // operations["FusedRightTopPadTransposeNormalize"] = {{"SIZE", std::vector<int>{384, 1248}},
     //                                                     {"MEAN", std::vector<float>{0.485f, 0.456f, 0.406f}},
     //                                                     {"STD", std::vector<float>{0.229f, 0.224f, 0.225f}}};
-    Transform transform(operations, VERBOSE);
+    std::vector<std::pair<std::string, Transform::TransformParams>> ops_vector;
+    for (const auto& op : operations) {
+        ops_vector.emplace_back(op.first, op.second);
+    }
+    Transform transform(ops_vector, VERBOSE);
 
     auto start_preprocess = std::chrono::high_resolution_clock::now();
 
