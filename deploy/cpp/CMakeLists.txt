@@ -66,8 +66,10 @@ if(NOT TENSORRT_ROOT)
         get_filename_component(TENSORRT_LIB_DIR ${TENSORRT_LIBRARY} DIRECTORY)
         message(STATUS "Found TensorRT libraries in: ${TENSORRT_LIB_DIR}")
         set(TENSORRT_ROOT ${TENSORRT_LIB_DIR} CACHE PATH "Path to TensorRT installation" FORCE)
+        set(TENSORRT_FOUND TRUE)
     else()
-        message(FATAL_ERROR "TensorRT not found. Please set TENSORRT_ROOT to the root directory of your TensorRT installation.")
+        message(WARNING "TensorRT not found. LightStereo will not be available. Please set TENSORRT_ROOT to enable it.")
+        set(TENSORRT_FOUND FALSE)
     endif()
 
 else()
@@ -75,44 +77,51 @@ else()
         message(STATUS "Using specified TensorRT root: ${TENSORRT_ROOT}")
         set(TENSORRT_INCLUDE_DIR "${TENSORRT_ROOT}/include")
         set(TENSORRT_LIB_DIR "${TENSORRT_ROOT}/lib")
+        set(TENSORRT_FOUND TRUE)
     else()
-        message(FATAL_ERROR "TensorRT not found. Please set TENSORRT_ROOT to the root directory of your TensorRT installation.")
+        message(WARNING "TensorRT not found at ${TENSORRT_ROOT}. LightStereo will not be available.")
+        set(TENSORRT_FOUND FALSE)
     endif()
 endif()
 
-include_directories(${TENSORRT_INCLUDE_DIR})
+# Only build if TensorRT was found
+if(TENSORRT_FOUND)
+    include_directories(${TENSORRT_INCLUDE_DIR})
 
-# Show Vars
-# get_cmake_property(_variableNames VARIABLES)
-# foreach (_variableName ${_variableNames})
-#     message(STATUS "${_variableName}=${${_variableName}}")
-# endforeach()
+    # Show Vars
+    # get_cmake_property(_variableNames VARIABLES)
+    # foreach (_variableName ${_variableNames})
+    #     message(STATUS "${_variableName}=${${_variableName}}")
+    # endforeach()
 
-# Add src
-file(GLOB SOURCES "src/*.cpp" "src/*.cu" "*.cpp")
+    # Add src
+    file(GLOB SOURCES "src/*.cpp" "src/*.cu" "*.cpp")
 
-# Add exec
-add_executable(main ${SOURCES})
+    # Add exec
+    add_executable(main ${SOURCES})
 
-# Add lib
-add_library(openstereo SHARED ${SOURCES})
+    # Add lib
+    add_library(openstereo SHARED ${SOURCES})
 
-# Link libraries
-target_link_libraries(openstereo ${OpenCV_LIBS} ${CUDA_LIBRARIES} ${YAML_CPP_LIBRARIES} cuda ${CUDA_CUDART} ${TENSORRT_LIB_DIR}/libnvinfer.so ${TENSORRT_LIB_DIR}/libnvonnxparser.so)
-target_link_libraries(main openstereo)
+    # Link libraries
+    target_link_libraries(openstereo ${OpenCV_LIBS} ${CUDA_LIBRARIES} ${YAML_CPP_LIBRARIES} cuda ${CUDA_CUDART} ${TENSORRT_LIB_DIR}/libnvinfer.so ${TENSORRT_LIB_DIR}/libnvonnxparser.so)
+    target_link_libraries(main openstereo)
 
-# Set default install directory to current build directory
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
-    set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/libopenstereo" CACHE PATH "Installation Directory" FORCE)
+    # Set default install directory to current build directory
+    if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+        set(CMAKE_INSTALL_PREFIX "${CMAKE_BINARY_DIR}/libopenstereo" CACHE PATH "Installation Directory" FORCE)
+    endif()
+
+    # install rules
+    install(TARGETS main DESTINATION bin)
+    install(TARGETS openstereo DESTINATION lib)
+    install(DIRECTORY include/ DESTINATION include)
+
+    # Add a POST_BUILD event to automatically run install after main is built
+    add_custom_command(TARGET main POST_BUILD
+        COMMAND ${CMAKE_COMMAND} --build . --target install
+        COMMENT "Running install after build..."
+    )
+else()
+    message(STATUS "Skipping LightStereo build - TensorRT not available")
 endif()
-
-# install rules
-install(TARGETS main DESTINATION bin)
-install(TARGETS openstereo DESTINATION lib)
-install(DIRECTORY include/ DESTINATION include)
-
-# Add a POST_BUILD event to automatically run install after main is built
-add_custom_command(TARGET main POST_BUILD
-    COMMAND ${CMAKE_COMMAND} --build . --target install
-    COMMENT "Running install after build..."
-)

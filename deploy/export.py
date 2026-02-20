@@ -160,7 +160,7 @@ def export_onnx(model, inputs, weights, opset, dynamic, simplify, prefix=colorst
         wrapped_model,
         (inputs['left'], inputs['right']),
         # {'data': inputs},
-        # inputs,
+        # (inputs),
         f,
         verbose=False,
         opset_version=opset,
