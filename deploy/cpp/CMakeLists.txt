@@ -4,7 +4,9 @@ project(main LANGUAGES CXX CUDA)
 set(CMAKE_CXX_STANDARD 17)
 
 set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} -O3")
-set(CMAKE_CUDA_ARCHITECTURES 89)
+if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+    set(CMAKE_CUDA_ARCHITECTURES native)
+endif()
 
 # set default CMAKE_BUILD_TYPE to Release
 if(NOT CMAKE_BUILD_TYPE)
@@ -26,62 +28,56 @@ message(STATUS "CUDAToolkit_LIBRARY_ROOT: ${CUDAToolkit_LIBRARY_ROOT}")
 # Include TensorRT
 set(TENSORRT_ROOT "" CACHE PATH "Path to TensorRT installation")
 
-# Check if TENSORRT_ROOT is set
-if(NOT TENSORRT_ROOT)
-    find_path(TENSORRT_INCLUDE_DIR NvInfer.h
-        PATHS /usr/local/include
-              /usr/include
-              /usr/local/TensorRT/include
-              /usr/local/tensorrt/include
-              /opt/TensorRT/include
-              /opt/tensorrt/include
-              $ENV{HOME}/TensorRT/include
-              $ENV{HOME}/tensorrt/include
-    )
+find_path(TENSORRT_INCLUDE_DIR NvInfer.h
+    HINTS ${TENSORRT_ROOT} ${TENSORRT_ROOT}/include
+    PATHS /usr/local/include
+          /usr/include
+          /usr/include/aarch64-linux-gnu
+          /usr/include/x86_64-linux-gnu
+          /usr/local/TensorRT/include
+          /usr/local/tensorrt/include
+          /opt/TensorRT/include
+          /opt/tensorrt/include
+          $ENV{HOME}/TensorRT/include
+          $ENV{HOME}/tensorrt/include
+)
 
-    find_library(TENSORRT_LIBRARY nvinfer
-        PATHS /usr/local/lib
-              /usr/lib
-              /usr/local/TensorRT/lib
-              /usr/local/tensorrt/lib
-              /opt/TensorRT/lib
-              /opt/tensorrt/lib
-              $ENV{HOME}/TensorRT/lib
-              $ENV{HOME}/tensorrt/lib
-    )
+find_library(TENSORRT_LIBRARY nvinfer
+    HINTS ${TENSORRT_ROOT} ${TENSORRT_ROOT}/lib
+    PATHS /usr/local/lib
+          /usr/lib
+          /usr/lib/aarch64-linux-gnu
+          /usr/lib/x86_64-linux-gnu
+          /usr/local/TensorRT/lib
+          /usr/local/tensorrt/lib
+          /opt/TensorRT/lib
+          /opt/tensorrt/lib
+          $ENV{HOME}/TensorRT/lib
+          $ENV{HOME}/tensorrt/lib
+)
 
-    find_library(TENSORRT_ONNXPARSER nvonnxparser
-        PATHS /usr/local/lib
-              /usr/lib
-              /usr/local/TensorRT/lib
-              /usr/local/tensorrt/lib
-              /opt/TensorRT/lib
-              /opt/tensorrt/lib
-              $ENV{HOME}/TensorRT/lib
-              $ENV{HOME}/tensorrt/lib
-    )
-    
-    if(TENSORRT_INCLUDE_DIR AND TENSORRT_LIBRARY AND TENSORRT_ONNXPARSER)
-        message(STATUS "Found TensorRT includes in: ${TENSORRT_INCLUDE_DIR}")
-        get_filename_component(TENSORRT_LIB_DIR ${TENSORRT_LIBRARY} DIRECTORY)
-        message(STATUS "Found TensorRT libraries in: ${TENSORRT_LIB_DIR}")
-        set(TENSORRT_ROOT ${TENSORRT_LIB_DIR} CACHE PATH "Path to TensorRT installation" FORCE)
-        set(TENSORRT_FOUND TRUE)
-    else()
-        message(WARNING "TensorRT not found. LightStereo will not be available. Please set TENSORRT_ROOT to enable it.")
-        set(TENSORRT_FOUND FALSE)
-    endif()
+find_library(TENSORRT_ONNXPARSER nvonnxparser
+    HINTS ${TENSORRT_ROOT} ${TENSORRT_ROOT}/lib
+    PATHS /usr/local/lib
+          /usr/lib
+          /usr/lib/aarch64-linux-gnu
+          /usr/lib/x86_64-linux-gnu
+          /usr/local/TensorRT/lib
+          /usr/local/tensorrt/lib
+          /opt/TensorRT/lib
+          /opt/tensorrt/lib
+          $ENV{HOME}/TensorRT/lib
+          $ENV{HOME}/tensorrt/lib
+)
 
+if(TENSORRT_INCLUDE_DIR AND TENSORRT_LIBRARY AND TENSORRT_ONNXPARSER)
+    message(STATUS "Found TensorRT includes in: ${TENSORRT_INCLUDE_DIR}")
+    get_filename_component(TENSORRT_LIB_DIR ${TENSORRT_LIBRARY} DIRECTORY)
+    message(STATUS "Found TensorRT libraries in: ${TENSORRT_LIB_DIR}")
+    set(TENSORRT_FOUND TRUE)
 else()
-    if(EXISTS "${TENSORRT_ROOT}/include/NvInfer.h" AND EXISTS "${TENSORRT_ROOT}/lib/libnvinfer.so")
-        message(STATUS "Using specified TensorRT root: ${TENSORRT_ROOT}")
-        set(TENSORRT_INCLUDE_DIR "${TENSORRT_ROOT}/include")
-        set(TENSORRT_LIB_DIR "${TENSORRT_ROOT}/lib")
-        set(TENSORRT_FOUND TRUE)
-    else()
-        message(WARNING "TensorRT not found at ${TENSORRT_ROOT}. LightStereo will not be available.")
-        set(TENSORRT_FOUND FALSE)
-    endif()
+    message(WARNING "TensorRT not found. LightStereo will not be available. Please set TENSORRT_ROOT to enable it.")
+    set(TENSORRT_FOUND FALSE)
 endif()
 
 # Only build if TensorRT was found
